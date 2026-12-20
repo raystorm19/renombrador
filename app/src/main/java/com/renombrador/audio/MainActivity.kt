@@ -77,12 +77,23 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun lookup(id: String): String? {
+        private fun lookup(id: String): String? {
         val u = URL("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=$id")
         val c = u.openConnection() as HttpURLConnection
         c.connectTimeout = 10000; c.readTimeout = 10000
         if (c.responseCode != 200) return null
-        return JSONObject(c.inputStream.bufferedReader().readText()).optString("title").ifBlank { null }
+        val json = JSONObject(c.inputStream.bufferedReader().readText())
+        val title = json.optString("title")
+        if (title.isBlank()) return null
+        val t = title
+            .replace(Regex("(?i)[\\(\\[][^\\)\\]]*(official|video|audio|lyrics|letra|visualizer|4k|hd)[^\\)\\]]*[\\)\\]]"), "")
+            .replace(Regex("\\s+"), " ").trim()
+        if (t.contains(" - ")) return t
+        val artist = json.optString("author_name")
+            .replace(Regex("(?i)\\s*-\\s*topic$"), "")
+            .replace(Regex("(?i)\\s*vevo$"), "")
+            .trim()
+        return if (artist.isBlank()) t else "$artist - $t"
     }
 
     private fun clean(s: String) = s.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().take(120)
